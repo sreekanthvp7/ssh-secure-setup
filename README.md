@@ -14,15 +14,18 @@ fails it stops before changing the server.
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/connect.ps1 | iex
+irm https://sshsetup.infowebs.in/connect.ps1 | iex
 ```
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/connect.sh | bash
+curl -fsSL https://sshsetup.infowebs.in/connect.sh | bash
 ```
 
 `-NoLockdown` / `--no-lockdown` sets up only your computer and key.
+
+The files are served from GitHub Pages at https://sshsetup.infowebs.in. If that address is ever down,
+the same files are at `https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/<file>`.
 
 ## Result on the server
 
@@ -35,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/
 ## Use
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/ssh-secure-setup.sh   # or copy it from the guide
+curl -fsSLO https://sshsetup.infowebs.in/ssh-secure-setup.sh   # or copy it from the guide
 chmod +x ssh-secure-setup.sh
 
 sudo ./ssh-secure-setup.sh --dry-run -u ubuntu --no-key   # preview, changes nothing

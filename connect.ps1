@@ -1,6 +1,6 @@
 # connect.ps1 - one-time setup on your Windows PC.
 #
-#   irm https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/connect.ps1 | iex
+#   irm https://sshsetup.infowebs.in/connect.ps1 | iex
 #
 # Installs cloudflared, makes a key on THIS PC, saves an "ssh <server>" shortcut, puts the key
 # on the server (asks the password once), checks that key login works, then locks the server down
@@ -10,7 +10,7 @@
 function Connect-SecureSsh {
   param([string]$Server, [string]$User, [switch]$NoLockdown, [switch]$NoTunnel)
   $ErrorActionPreference = 'Continue'
-  $Base = if ($env:SSS_BASE) { $env:SSS_BASE } else { 'https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main' }
+  $Base = if ($env:SSS_BASE) { $env:SSS_BASE } else { 'https://sshsetup.infowebs.in' }
   function Say($m) { Write-Host "==> $m" -ForegroundColor Cyan }
   function Ok($m)  { Write-Host " ok $m" -ForegroundColor Green }
   function Fail($m) { Write-Host "ERROR: $m" -ForegroundColor Red; throw 'stopped' }

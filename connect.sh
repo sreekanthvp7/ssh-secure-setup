@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # connect.sh - one-time setup on your Mac or Linux computer.
 #
-#   curl -fsSL https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/connect.sh | bash
+#   curl -fsSL https://sshsetup.infowebs.in/connect.sh | bash
 #   curl -fsSL .../connect.sh | bash -s -- ssh.example.com john          # skip the questions
 #
 # Installs cloudflared, makes a key on THIS computer, saves an "ssh <server>" shortcut,
@@ -14,7 +14,7 @@
 #          --port N       SSH port (with --no-tunnel)
 set -euo pipefail
 
-BASE=${SSS_BASE:-https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main}
+BASE=${SSS_BASE:-https://sshsetup.infowebs.in}
 HOST=""; RUSER=""; LOCK=1; TUNNEL=1; PORT=""
 
 say()  { printf '\033[36m==>\033[0m %s\n' "$*"; }

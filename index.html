@@ -150,7 +150,7 @@ body[data-os=win] .cmd[data-os~=win],body[data-os=mac] .cmd[data-os~=mac],body[d
       </ul>
     </details>
     <p style="margin-top:18px">Get the script on the server (source: <a href="https://github.com/sreekanthvp7/ssh-secure-setup">github.com/sreekanthvp7/ssh-secure-setup</a>):</p>
-    <div class="cmd"><span class="where">on the server</span><pre>curl -fsSLO https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/ssh-secure-setup.sh
+    <div class="cmd"><span class="where">on the server</span><pre>curl -fsSLO https://sshsetup.infowebs.in/ssh-secure-setup.sh
 chmod +x ssh-secure-setup.sh</pre><button type="button">Copy</button></div>
     <details><summary>No internet on the server? Copy the script from here (v1.2)</summary>
       <p class="hint">On the server: <code>nano ssh-secure-setup.sh</code>, paste, save, then <code>chmod +x ssh-secure-setup.sh</code>. Run <code>./ssh-secure-setup.sh --help</code> for all options.</p>
@@ -473,8 +473,8 @@ const PS = 'PowerShell', TERM = 'Terminal';
 // each step: title, text (may contain HOST/USER), cmds: [{os, code, where}]
 const S0 = [
   {t:'Run the setup', p:'Answer the two questions with your server address and username.', c:[
-    {os:W, code:'irm https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/connect.ps1 | iex', w:PS},
-    {os:ML, code:'curl -fsSL https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/connect.sh | bash', w:TERM}]},
+    {os:W, code:'irm https://sshsetup.infowebs.in/connect.ps1 | iex', w:PS},
+    {os:ML, code:'curl -fsSL https://sshsetup.infowebs.in/connect.sh | bash', w:TERM}]},
   {t:'Connect from now on', p:'Back up the key file it names at the end.', c:[
     {os:ALL, code:'ssh HOST', w:''}]}
 ];
