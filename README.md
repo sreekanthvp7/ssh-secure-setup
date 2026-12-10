@@ -20,7 +20,10 @@ curl -fsSLO https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main
 chmod +x ssh-secure-setup.sh
 
 sudo ./ssh-secure-setup.sh --dry-run -u ubuntu --no-key   # preview, changes nothing
-sudo ./ssh-secure-setup.sh -u ubuntu                      # generate a key (.pem) for ubuntu and apply
+sudo ./ssh-secure-setup.sh -u ubuntu --key-only           # 1. make + install a key (.pem), rules unchanged
+#    download the .pem to your PC and test a key login, then:
+sudo ./ssh-secure-setup.sh -u ubuntu --no-key             # 2. lock SSH down
+sudo ./ssh-secure-setup.sh -u ubuntu                      # or both at once (download the .pem from the LAN after)
 sudo ./ssh-secure-setup.sh -u john -k "ssh-ed25519 AAAA... john@pc"   # use a key made on the user's PC
 sudo ./ssh-secure-setup.sh -u john --create-user --sudo   # new user with sudo + key
 ./ssh-secure-setup.sh --help

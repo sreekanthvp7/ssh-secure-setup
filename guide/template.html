@@ -145,7 +145,7 @@ body[data-os=win] .cmd[data-os~=win],body[data-os=mac] .cmd[data-os~=mac],body[d
     <p style="margin-top:18px">Get the script on the server (source: <a href="https://github.com/sreekanthvp7/ssh-secure-setup">github.com/sreekanthvp7/ssh-secure-setup</a>):</p>
     <div class="cmd"><span class="where">on the server</span><pre>curl -fsSLO https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/ssh-secure-setup.sh
 chmod +x ssh-secure-setup.sh</pre><button type="button">Copy</button></div>
-    <details><summary>No internet on the server? Copy the script from here (v1.0)</summary>
+    <details><summary>No internet on the server? Copy the script from here (v1.1)</summary>
       <p class="hint">On the server: <code>nano ssh-secure-setup.sh</code>, paste, save, then <code>chmod +x ssh-secure-setup.sh</code>. Run <code>./ssh-secure-setup.sh --help</code> for all options.</p>
       <div class="cmd"><pre id="script"></pre><button type="button" data-copy="script">Copy</button></div>
     </details>
@@ -217,8 +217,13 @@ const S3B = [
 const SA = [
   {t:'See what it would change', p:'Changes nothing. Shows the detected office network and the new SSH policy.', c:[
     {os:ALL, code:'sudo ./ssh-secure-setup.sh --dry-run -u USER --no-key', w:'on the server'}]},
-  {t:'Set up a user', p:'Pick one. Pasting the user\'s own public key (from Part 3A) is safest. Generating a key saves a .pem in their home folder for you to hand over, then delete.', c:[
-    {os:ALL, code:'# their public key, made on their PC:\nsudo ./ssh-secure-setup.sh -u USER -k "ssh-ed25519 AAAA... USER@pc"\n\n# or generate a .pem for them:\nsudo ./ssh-secure-setup.sh -u USER\n\n# or a brand-new user with sudo rights:\nsudo ./ssh-secure-setup.sh -u USER --create-user --sudo', w:'on the server'}]},
+  {t:'Create a key for the user', p:'Makes a key, installs it, and leaves SSH rules unchanged so passwords still work while you download it. To use a key the user made on their PC instead, add <code>-k "ssh-ed25519 AAAA..."</code>. For a brand-new user, add <code>--create-user --sudo</code>.', c:[
+    {os:ALL, code:'sudo ./ssh-secure-setup.sh -u USER --key-only', w:'on the server'}]},
+  {t:'Download the key to your PC and test it', p:'The script prints the key file name, for example <code>/home/USER/server-USER.pem</code>. Then do Part 3B steps 2 to 4 with it.', c:[
+    {os:ALL, code:'scp -o ProxyCommand="cloudflared access ssh --hostname %h" USER@HOST:/home/USER/server-USER.pem .', w:'on your PC'}]},
+  {t:'Lock SSH down', p:'Only after the key login works. Then delete the .pem from the server.', c:[
+    {os:ALL, code:'sudo ./ssh-secure-setup.sh -u USER --no-key
+rm /home/USER/*.pem', w:'on the server'}]},
   {t:'Test before you log out', p:'Keep your current session open. From another window, log in through the tunnel with the key. Only close the old session once that works.', c:[]}
 ];
 

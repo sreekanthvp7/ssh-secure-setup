@@ -10,15 +10,17 @@
 #   sudo ssh-secure-setup.sh                       # current user, new key generated
 #   sudo ssh-secure-setup.sh -u john --create-user # new user john + new key
 #   sudo ssh-secure-setup.sh -k "ssh-ed25519 AAAA... me@pc"   # use a key made on your PC
+#   sudo ssh-secure-setup.sh --key-only            # step 1: make + install a key, SSH rules unchanged
+#   sudo ssh-secure-setup.sh --no-key              # step 2 (after downloading + testing the key): lock down
 #   sudo ssh-secure-setup.sh --dry-run             # show what would change, change nothing
 #   ssh-secure-setup.sh --help
 set -euo pipefail
 
-VERSION=1.0
+VERSION=1.1
 POLICY=/etc/ssh/sshd_config.d/00-access-policy.conf
 
 USER_NAME=""; PUBKEY=""; MAKE_KEY=1; KEYTYPE=ed25519; LAN=""; LAN_PW=1
-CREATE=0; ADD_SUDO=0; SHOW=0; DRY=0; LOCK_ROOT=0
+CREATE=0; ADD_SUDO=0; SHOW=0; DRY=0; LOCK_ROOT=0; KEY_ONLY=0
 
 c() { [[ -t 1 ]] && printf '\033[%sm' "$1" || true; }
 info() { echo "$(c 36)==>$(c 0) $*"; }
@@ -37,6 +39,8 @@ Options:
                          (best: make the key on your PC, the private key never leaves it)
       --no-key           do not add a key; just apply the policy (user must already have one)
       --rsa              generate RSA 4096 (PEM) instead of ed25519 (for very old tools)
+      --key-only         only create/install the key; leave SSH rules unchanged, so you can
+                         download and test the key while passwords still work
       --show             print the generated private key so you can copy-paste it
       --lan CIDR[,CIDR]  networks allowed to use passwords (default: auto-detected LAN)
       --no-lan-password  keys only everywhere, also on the LAN
@@ -55,6 +59,7 @@ while [[ $# -gt 0 ]]; do
     -k|--pubkey) PUBKEY="${2:?}"; shift 2 ;;
     --no-key) MAKE_KEY=0; shift ;;
     --rsa) KEYTYPE=rsa; shift ;;
+    --key-only) KEY_ONLY=1; shift ;;
     --show) SHOW=1; shift ;;
     --lan) LAN="${2:?}"; shift 2 ;;
     --no-lan-password) LAN_PW=0; shift ;;
@@ -117,6 +122,20 @@ add_key() {  # $1 = public key line
   if grep -qF "$body" "$AK"; then ok "key already in $AK"; else echo "$1" >>"$AK"; ok "key added to $AK"; fi
 }
 
+key_help() {
+  [[ -n "$KEYFILE" ]] || return 0
+  local lan_ip; lan_ip=$(ip -4 -o addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}')
+  echo
+  info "Private key: $KEYFILE"
+  echo "   Download it to your PC, then delete it from the server. In PowerShell / Terminal on the PC:"
+  echo "     through the Cloudflare tunnel (only while password login still works there):"
+  echo "       scp -o ProxyCommand=\"cloudflared access ssh --hostname %h\" $USER_NAME@<tunnel-hostname>:$KEYFILE ."
+  echo "     from the office LAN:"
+  echo "       scp $USER_NAME@${lan_ip:-<server-LAN-IP>}:$KEYFILE ."
+  echo "   Then on the server:  rm $KEYFILE"
+  if [[ $SHOW -eq 1 ]]; then echo; echo "----- copy everything between the lines into a file named $(basename "$KEYFILE") -----"; cat "$KEYFILE"; echo "-----"; fi
+}
+
 # ---------- key ----------
 KEYFILE=""
 if [[ -n "$PUBKEY" ]]; then
@@ -140,6 +159,15 @@ fi
 if [[ $DRY -eq 0 ]]; then
   NKEYS=$(grep -cE '^(ssh-|ecdsa-|sk-)' "$AK" 2>/dev/null || true)
   [[ "${NKEYS:-0}" -gt 0 ]] || die "$USER_NAME has no SSH key; applying the policy now would lock them out"
+fi
+
+if [[ $KEY_ONLY -eq 1 ]]; then
+  ok "key ready; SSH rules NOT changed (--key-only)"
+  key_help
+  echo
+  info "Next: download the key, test a login with it, then lock SSH down with:"
+  echo "     sudo $0 -u $USER_NAME --no-key"
+  exit 0
 fi
 
 # ---------- policy ----------
@@ -214,13 +242,6 @@ echo
 info "Done on $HOST"
 printf '   %-12s: ' "$USER_NAME"; echo "key login from anywhere$([[ $LAN_PW -eq 1 ]] && echo ", password only from $LAN")"
 printf '   %-12s: ' root; echo "SSH login blocked"
-if [[ -n "$KEYFILE" ]]; then
-  echo
-  info "Private key: $KEYFILE"
-  echo "   Copy it to your PC, then delete it from the server. For example, from the PC:"
-  echo "     scp $USER_NAME@<server-LAN-IP>:$KEYFILE ."
-  echo "     ssh $USER_NAME@<server-LAN-IP> rm $KEYFILE"
-  if [[ $SHOW -eq 1 ]]; then echo; echo "----- copy everything between the lines into a file named $(basename "$KEYFILE") -----"; cat "$KEYFILE"; echo "-----"; fi
-fi
+key_help
 echo
 warn "Keep this session open. Test a NEW login before you close it."
