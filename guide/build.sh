@@ -6,6 +6,8 @@ python3 - <<'PY'
 t = open('template.html').read()
 s = open('../ssh-secure-setup.sh').read()
 assert '</script' not in s, 'script must not contain </script'
-open('index.html', 'w').write(t.replace('%%SCRIPT%%', '\n' + s))
-print('built guide/index.html')
+page = t.replace('%%SCRIPT%%', '\n' + s)
+open('index.html', 'w').write(page)
+open('../index.html', 'w').write(page)   # site root for GitHub Pages
+print('built guide/index.html and index.html')
 PY
