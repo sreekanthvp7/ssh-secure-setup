@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SSH through Cloudflare</title>
+<meta name="claude:search" content="Step-by-step guide to SSH into a server through a Cloudflare Tunnel from Windows, macOS or Linux. Type your server name and user and every command fills in, with copy buttons. Covers the first connection, a saved shortcut, passwordless key login, and a server script that blocks root and limits passwords to the office network.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a how-to people forward to colleagues, calm and exact
+   IDEA a route card: the path your SSH takes, then numbered stops along it
+   PICTURE the live route PC > Cloudflare > tunnel > server, a pink packet travelling it
+   COLOUR ice ground, deep ink, hot pink for the path and the one thing to notice
+   TYPE Space Grotesk 500 headings + Inter text, JetBrains Mono commands
+   LAYOUT title + your-details form on top, route full width beneath; steps in one column; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f3f8);--soft:light-dark(#3c5a66,#9fbfca);--card:light-dark(#ffffff,#0b2f3d);--line:light-dark(#b9dbe6,#1d4a5a);--pink:#ff2e7e;--code:light-dark(#06222e,#021820);--codeink:#e3f3f8;--ok:light-dark(#0b7a4b,#5fd6a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px);text-wrap:balance}
+h2{font-size:26px;margin-bottom:6px}
+h3{font-size:19px}
+p{margin:.4em 0;max-width:68ch}
+a{color:inherit;text-decoration-color:var(--pink)}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+.top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:end}
+.lede{color:var(--soft);font-size:17px;margin-top:12px}
+.me{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.me label{font-size:13px;color:var(--soft);display:block}
+.me input{width:100%;font:16px "JetBrains Mono",monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:4px}
+.me input:focus,button:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
+.me .full{grid-column:1/-1;font-size:13px;color:var(--soft);margin:0}
+.fig{position:relative;height:170px;margin-top:28px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:14px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.note{font-size:14px;color:var(--soft);margin-top:4px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;z-index:2;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--line)}
+.tabs button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.toc{margin-left:auto;display:flex;gap:14px;align-items:center;font-size:14px;overflow-x:auto}
+.toc a{flex:none;color:var(--soft)}
+.part{margin-top:40px}
+.part>p{color:var(--soft)}
+.tag{display:inline-block;font:600 13px Inter,sans-serif;padding:2px 10px;border-radius:12px;background:var(--pink);color:#fff;vertical-align:middle;margin-left:8px}
+.tag.opt{background:var(--line);color:var(--ink)}
+ol.steps{list-style:none;padding:0;margin:18px 0 0;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 22px 52px;border-left:2px solid var(--line);margin-left:17px}
+ol.steps>li:last-child{border-left-color:transparent}
+ol.steps>li::before{content:counter(s);position:absolute;left:-18px;top:-4px;width:34px;height:34px;border-radius:50%;background:var(--card);border:2px solid var(--pink);display:grid;place-items:center;font:700 15px "Space Grotesk",sans-serif}
+.cmd{position:relative;margin:10px 0 4px;background:var(--code);color:var(--codeink);border-radius:10px}
+.cmd pre{margin:0;padding:14px 92px 14px 16px;overflow-x:auto;font:14px/1.6 "JetBrains Mono",monospace;white-space:pre}
+.cmd button{position:absolute;top:8px;right:8px;min-height:36px;padding:0 14px;border-radius:8px;border:0;background:#1f4b5c;color:#fff;font:600 13px Inter,sans-serif;cursor:pointer}
+.cmd button.done{background:var(--ok);color:#06222e}
+.cmd .where{display:block;padding:15px 100px 0 16px;font-size:12px;color:#7fa7b5}
+.cmd .where+pre{padding-top:8px}
+.hint{font-size:14px;color:var(--soft)}
+.warn{border-left:4px solid var(--pink);background:var(--card);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:10px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px}
+td code,p code,li code{font:14px "JetBrains Mono",monospace;background:var(--card);border:1px solid var(--line);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+td code{background:var(--bg)}
+details{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+footer{color:var(--soft);font-size:14px;border-top:1px solid var(--line);margin-top:40px;padding-top:16px}
+.cmd[data-os]{display:none}
+body[data-os=win] .cmd[data-os~=win],body[data-os=mac] .cmd[data-os~=mac],body[data-os=lin] .cmd[data-os~=lin]{display:block}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.toc{display:none}}
+@media(max-width:600px){.me{grid-template-columns:minmax(0,1fr)}ol.steps>li{padding-left:34px}.cmd pre{padding-right:16px;padding-top:52px}.cmd .where{min-height:44px}.cmd .where+pre{padding-top:10px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 10px}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:var(--soft)}}
+@media(prefers-reduced-motion:reduce){.pkt{display:none}}
+</style>
+</head>
+<body data-os="win">
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Connect to a server with SSH through Cloudflare</h1>
+      <p class="lede">The server has no open SSH port. Your connection rides inside Cloudflare's tunnel instead, so every computer you connect from needs one small helper, <code>cloudflared</code>. Part 1 gets you in. Parts 2 and 3 are optional and make it a short, passwordless command.</p>
+    </div>
+    <form class="me" id="me" autocomplete="off">
+      <div><label for="h">Server address</label><input id="h" value="ssh.example.com" spellcheck="false"></div>
+      <div><label for="u">Your username</label><input id="u" value="john" spellcheck="false"></div>
+      <p class="full">Type yours and every command below updates. Ask your admin if you don't know them.</p>
+    </form>
+  </div>
+  <div class="fig" id="fig" role="img" aria-label="Route: your PC runs ssh and cloudflared, goes to Cloudflare over HTTPS, through the tunnel, to the server's SSH on port 22"><svg id="route"></svg></div>
+  <p class="note">Plain <code>ssh</code> straight to the address times out, because Cloudflare only accepts HTTPS. <code>cloudflared</code> wraps SSH inside HTTPS for you.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+  <nav class="tabs" aria-label="Your computer">
+    <button type="button" data-pick="win" aria-pressed="true">Windows</button>
+    <button type="button" data-pick="mac" aria-pressed="false">macOS</button>
+    <button type="button" data-pick="lin" aria-pressed="false">Linux</button>
+    <span class="toc"><a href="#connect">1 Connect</a><a href="#shortcut">2 Shortcut</a><a href="#keys">3 No password</a><a href="#admin">Admins</a><a href="#help">Problems</a></span>
+  </nav>
+
+  <section class="part" id="connect">
+    <h2>1. Connect for the first time <span class="tag">Required</span></h2>
+    <p>Works with your username and password. About two minutes.</p>
+    <ol class="steps" id="s1"></ol>
+  </section>
+
+  <section class="part" id="shortcut">
+    <h2>2. Save a shortcut <span class="tag opt">Optional</span></h2>
+    <p>Do this once, and the long command becomes <code class="v">ssh HOST</code>. It also makes <code>scp</code>, VS Code Remote-SSH and Git work through the tunnel.</p>
+    <ol class="steps" id="s2"></ol>
+  </section>
+
+  <section class="part" id="keys">
+    <h2>3. Log in without a password <span class="tag opt">Optional</span></h2>
+    <p>A key pair replaces the password: the private half stays on your computer, the public half goes on the server. Pick one way.</p>
+    <h3 style="margin-top:20px">A. Make your own key (best: the private key never leaves your PC)</h3>
+    <ol class="steps" id="s3a"></ol>
+    <h3 style="margin-top:8px">B. Your admin gave you a .pem key file</h3>
+    <ol class="steps" id="s3b"></ol>
+    <div class="warn">Treat a private key like a password. Don't email it or put it in a synced folder. If a computer that has it is lost, tell your admin so they can remove that key.</div>
+  </section>
+
+  <section class="part" id="admin">
+    <h2>For admins: set up a server</h2>
+    <p>Run <code>ssh-secure-setup.sh</code> once on each server. It gives a user key login, blocks root, and allows passwords only from the office network. Anything arriving through the Cloudflare tunnel needs a key.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Login from</th><th>Before (Ubuntu default)</th><th>After the script</th></tr></thead>
+      <tbody>
+        <tr><td>Internet or Cloudflare tunnel</td><td>Password or key</td><td><b>Key only</b></td></tr>
+        <tr><td>Office LAN</td><td>Password or key</td><td>Password or key</td></tr>
+        <tr><td>root, from anywhere</td><td>Often allowed</td><td><b>Blocked</b> (use sudo)</td></tr>
+      </tbody>
+    </table></div>
+    <ol class="steps" id="sA"></ol>
+    <details><summary>What the script checks so nobody gets locked out</summary>
+      <ul>
+        <li>Refuses to apply if the user has no SSH key yet.</li>
+        <li>Tests the new rules on a copy of the full SSH config first, including how they'll apply from the internet, the tunnel and the LAN. Nothing changes if any result is wrong.</li>
+        <li>Refuses a "LAN" range that is actually a public internet range.</li>
+        <li>Backs up its own previous policy file, runs <code>sshd -t</code>, and only then reloads SSH. Open sessions stay connected.</li>
+        <li>Safe to run again: keys are added once, and the policy is rewritten in place.</li>
+      </ul>
+    </details>
+    <details><summary>Get the script (ssh-secure-setup.sh, v1.0)</summary>
+      <p class="hint">On the server: <code>nano ssh-secure-setup.sh</code>, paste, save, then <code>chmod +x ssh-secure-setup.sh</code>. Run <code>./ssh-secure-setup.sh --help</code> for all options.</p>
+      <div class="cmd"><pre id="script"></pre><button type="button" data-copy="script">Copy</button></div>
+    </details>
+  </section>
+
+  <section class="part" id="help">
+    <h2>If something goes wrong</h2>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>You see</th><th>What it means</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td><code>Connection timed out</code> on port 22</td><td>Plain ssh went straight to Cloudflare</td><td>Use the command from Part 1, or check the shortcut in Part 2 is saved as <code>config</code>, not <code>config.txt</code></td></tr>
+        <tr><td><code>cloudflared</code> is not recognized</td><td>Helper missing, or this window was open before install</td><td>Repeat step 1 of Part 1, then open a new terminal</td></tr>
+        <tr><td><code>websocket: bad handshake</code></td><td>Server address is wrong, or the tunnel is down</td><td>Check the address with your admin</td></tr>
+        <tr><td><code>Permission denied (publickey)</code></td><td>The server wants a key from outside the office</td><td>Do Part 3, or connect from the office LAN</td></tr>
+        <tr><td><code>UNPROTECTED PRIVATE KEY FILE</code></td><td>Other users can read your key file</td><td>Run the permission step in Part 3B</td></tr>
+        <tr><td><code>REMOTE HOST IDENTIFICATION HAS CHANGED</code></td><td>The server's identity changed. Could be a reinstall, or someone in the middle</td><td>Stop and ask your admin before you continue</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <footer>Examples use <code>ssh.example.com</code> and <code>john</code> until you type your own details at the top. Your details stay in this browser only.</footer>
+</div></main>
+
+<script type="text/plain" id="scriptsrc">
+#!/usr/bin/env bash
+# ssh-secure-setup.sh - give a user key login and lock SSH down.
+#
+# Result:
+#   * From the internet / Cloudflare tunnel: key login only
+#   * From the office LAN: password login also allowed
+#   * root cannot log in over SSH at all
+#
+# Usage (run on the server):
+#   sudo ssh-secure-setup.sh                       # current user, new key generated
+#   sudo ssh-secure-setup.sh -u john --create-user # new user john + new key
+#   sudo ssh-secure-setup.sh -k "ssh-ed25519 AAAA... me@pc"   # use a key made on your PC
+#   sudo ssh-secure-setup.sh --dry-run             # show what would change, change nothing
+#   ssh-secure-setup.sh --help
+set -euo pipefail
+
+VERSION=1.0
+POLICY=/etc/ssh/sshd_config.d/00-access-policy.conf
+
+USER_NAME=""; PUBKEY=""; MAKE_KEY=1; KEYTYPE=ed25519; LAN=""; LAN_PW=1
+CREATE=0; ADD_SUDO=0; SHOW=0; DRY=0; LOCK_ROOT=0
+
+c() { [[ -t 1 ]] && printf '\033[%sm' "$1" || true; }
+info() { echo "$(c 36)==>$(c 0) $*"; }
+ok()   { echo "$(c 32) ok$(c 0) $*"; }
+warn() { echo "$(c 33)  !$(c 0) $*" >&2; }
+die()  { echo "$(c 31)ERROR:$(c 0) $*" >&2; exit 1; }
+
+usage() { cat <<EOF
+ssh-secure-setup.sh v$VERSION - key login for a user, root blocked, passwords LAN-only
+
+Options:
+  -u, --user NAME        user to set up (default: the user who ran sudo)
+      --create-user      create the user if missing (asks for a password, used on the LAN)
+      --sudo             with --create-user: add the new user to the sudo group
+  -k, --pubkey KEY|FILE  install this public key instead of generating one
+                         (best: make the key on your PC, the private key never leaves it)
+      --no-key           do not add a key; just apply the policy (user must already have one)
+      --rsa              generate RSA 4096 (PEM) instead of ed25519 (for very old tools)
+      --show             print the generated private key so you can copy-paste it
+      --lan CIDR[,CIDR]  networks allowed to use passwords (default: auto-detected LAN)
+      --no-lan-password  keys only everywhere, also on the LAN
+      --lock-root        also lock root's password (sudo still works)
+      --dry-run          show what would change, change nothing
+  -h, --help
+EOF
+}
+
+ARGS=("$@")
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -u|--user) USER_NAME="${2:?}"; shift 2 ;;
+    --create-user) CREATE=1; shift ;;
+    --sudo) ADD_SUDO=1; shift ;;
+    -k|--pubkey) PUBKEY="${2:?}"; shift 2 ;;
+    --no-key) MAKE_KEY=0; shift ;;
+    --rsa) KEYTYPE=rsa; shift ;;
+    --show) SHOW=1; shift ;;
+    --lan) LAN="${2:?}"; shift 2 ;;
+    --no-lan-password) LAN_PW=0; shift ;;
+    --lock-root) LOCK_ROOT=1; shift ;;
+    --dry-run) DRY=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage; die "unknown option: $1" ;;
+  esac
+done
+
+[[ $EUID -eq 0 ]] || exec sudo -- "$0" "${ARGS[@]}"
+command -v sshd >/dev/null || die "OpenSSH server (sshd) is not installed"
+
+# ---------- who ----------
+USER_NAME="${USER_NAME:-${SUDO_USER:-}}"
+[[ -n "$USER_NAME" && "$USER_NAME" != root ]] || die "say which user to set up: -u NAME (root is never allowed over SSH)"
+[[ "$USER_NAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid user name: $USER_NAME"
+
+# ---------- LAN ----------
+is_private() { python3 - "$1" <<'PY'
+import ipaddress, sys
+n = ipaddress.ip_network(sys.argv[1], strict=False)
+sys.exit(0 if n.is_private and not n.is_loopback else 1)
+PY
+}
+first_host() { python3 -c 'import ipaddress,sys;n=ipaddress.ip_network(sys.argv[1],strict=False);print(next(n.hosts(),n.network_address))' "$1"; }
+
+if [[ $LAN_PW -eq 1 ]]; then
+  if [[ -z "$LAN" ]]; then
+    DEV=$(ip -4 route show default | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+    [[ -n "$DEV" ]] || die "no default route; give the office network with --lan 192.168.1.0/24"
+    LAN=$(ip -4 -o route show dev "$DEV" scope link | awk '$1 ~ /\// {print $1}' | sort -u | paste -sd, -)
+    [[ -n "$LAN" ]] || die "could not detect the LAN; give it with --lan 192.168.1.0/24"
+  fi
+  IFS=, read -ra NETS <<<"$LAN"
+  for n in "${NETS[@]}"; do
+    is_private "$n" || die "$n is not a private (LAN) network; passwords would be open to the internet"
+  done
+fi
+
+# ---------- user ----------
+if ! id "$USER_NAME" &>/dev/null; then
+  [[ $CREATE -eq 1 ]] || die "user $USER_NAME does not exist (add --create-user)"
+  if [[ $DRY -eq 1 ]]; then info "would create user $USER_NAME"; else
+    info "creating user $USER_NAME"
+    adduser --disabled-password --gecos "" "$USER_NAME" >/dev/null
+    if [[ $LAN_PW -eq 1 ]]; then echo "Set a password for $USER_NAME (used for LAN logins and sudo):"; passwd "$USER_NAME"; fi
+    [[ $ADD_SUDO -eq 1 ]] && usermod -aG sudo "$USER_NAME" && ok "added $USER_NAME to sudo"
+  fi
+fi
+HOME_DIR=$(getent passwd "$USER_NAME" | cut -d: -f6 || true)
+HOME_DIR=${HOME_DIR:-/home/$USER_NAME}
+AK="$HOME_DIR/.ssh/authorized_keys"
+HOST=$(hostname -s)
+
+add_key() {  # $1 = public key line
+  install -d -m 700 -o "$USER_NAME" -g "$(id -gn "$USER_NAME")" "$HOME_DIR/.ssh"
+  touch "$AK"; chown "$USER_NAME:" "$AK"; chmod 600 "$AK"
+  local body; body=$(awk '{print $2}' <<<"$1")
+  if grep -qF "$body" "$AK"; then ok "key already in $AK"; else echo "$1" >>"$AK"; ok "key added to $AK"; fi
+}
+
+# ---------- key ----------
+KEYFILE=""
+if [[ -n "$PUBKEY" ]]; then
+  [[ -f "$PUBKEY" ]] && PUBKEY=$(head -n1 "$PUBKEY")
+  ssh-keygen -l -f /dev/stdin <<<"$PUBKEY" >/dev/null 2>&1 || die "that is not a valid public key"
+  [[ "$PUBKEY" == *PRIVATE* ]] && die "that is a PRIVATE key; give the public one (.pub)"
+  if [[ $DRY -eq 1 ]]; then info "would add the given key to $AK"; else add_key "$PUBKEY"; fi
+elif [[ $MAKE_KEY -eq 1 ]]; then
+  KEYFILE="$HOME_DIR/$HOST-$USER_NAME.pem"
+  [[ -e "$KEYFILE" ]] && KEYFILE="$HOME_DIR/$HOST-$USER_NAME-$(date +%Y%m%d-%H%M%S).pem"
+  if [[ $DRY -eq 1 ]]; then info "would generate a $KEYTYPE key -> $KEYFILE"; else
+    TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+    if [[ $KEYTYPE == rsa ]]; then ssh-keygen -q -t rsa -b 4096 -m PEM -N "" -C "$USER_NAME@$HOST" -f "$TMP/k"
+    else ssh-keygen -q -t ed25519 -N "" -C "$USER_NAME@$HOST" -f "$TMP/k"; fi
+    install -m 600 -o "$USER_NAME" -g "$(id -gn "$USER_NAME")" "$TMP/k" "$KEYFILE"
+    add_key "$(cat "$TMP/k.pub")"
+    ok "private key saved: $KEYFILE"
+  fi
+fi
+
+if [[ $DRY -eq 0 ]]; then
+  NKEYS=$(grep -cE '^(ssh-|ecdsa-|sk-)' "$AK" 2>/dev/null || true)
+  [[ "${NKEYS:-0}" -gt 0 ]] || die "$USER_NAME has no SSH key; applying the policy now would lock them out"
+fi
+
+# ---------- policy ----------
+POLICY_TEXT="# Written by ssh-secure-setup.sh v$VERSION on $(date '+%F %T')
+# Internet / Cloudflare tunnel: keys only. root: never.
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no"
+if [[ $LAN_PW -eq 1 ]]; then POLICY_TEXT+="
+
+# Office LAN: password also allowed (tunnel traffic arrives from 127.0.0.1, so it stays key-only)
+Match Address $LAN
+    PasswordAuthentication yes"
+fi
+
+grep -qE '^\s*Include\s+/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config \
+  || die "/etc/ssh/sshd_config does not include sshd_config.d/*.conf; cannot apply safely"
+
+# Test the new policy on a copy of the full config before touching anything.
+SIM=$(mktemp -d); trap 'rm -rf "$SIM" "${TMP:-}"' EXIT
+mkdir "$SIM/d"
+for f in /etc/ssh/sshd_config.d/*.conf; do [[ -e "$f" && "$f" != "$POLICY" ]] && cp "$f" "$SIM/d/"; done
+printf '%s\n' "$POLICY_TEXT" >"$SIM/d/$(basename "$POLICY")"
+sed "s#/etc/ssh/sshd_config\.d/\*\.conf#$SIM/d/*.conf#" /etc/ssh/sshd_config >"$SIM/sshd_config"
+sshd -t -f "$SIM/sshd_config" || die "new config does not pass sshd -t; nothing changed"
+
+eff() { sshd -T -f "$1" -C "user=$2,host=check,addr=$3" 2>/dev/null | awk -v k="$4" '$1==k{print $2}'; }
+check() {  # $1 = config file; prints problems, returns 1 if any
+  local cfg=$1 bad=0 v
+  for a in 127.0.0.1 203.0.113.10; do
+    v=$(eff "$cfg" "$USER_NAME" $a passwordauthentication); [[ $v == no ]] || { echo "password still allowed from $a (internet/tunnel)"; bad=1; }
+    v=$(eff "$cfg" "$USER_NAME" $a kbdinteractiveauthentication); [[ $v == no ]] || { echo "keyboard-interactive still allowed from $a"; bad=1; }
+  done
+  v=$(eff "$cfg" root 203.0.113.10 permitrootlogin); [[ $v == no ]] || { echo "root login is '$v' from the internet"; bad=1; }
+  v=$(eff "$cfg" "$USER_NAME" 203.0.113.10 pubkeyauthentication); [[ $v == yes ]] || { echo "key login is off"; bad=1; }
+  if [[ $LAN_PW -eq 1 ]]; then
+    local h; h=$(first_host "${NETS[0]}")
+    v=$(eff "$cfg" "$USER_NAME" "$h" passwordauthentication); [[ $v == yes ]] || { echo "password NOT allowed from LAN $h (another file overrides it)"; bad=1; }
+  fi
+  return $bad
+}
+if ! PROBLEMS=$(check "$SIM/sshd_config"); then
+  echo "$PROBLEMS" | sed 's/^/   - /' >&2
+  warn "files that also set these options:"
+  grep -lE '^\s*(PasswordAuthentication|KbdInteractiveAuthentication|PermitRootLogin|Match)\b' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null | grep -v "$POLICY" | sed 's/^/     /' >&2
+  die "the policy would not take full effect; fix those files first. Nothing changed."
+fi
+ok "new policy checked on a copy of the config"
+
+if [[ $DRY -eq 1 ]]; then
+  info "dry run: would write $POLICY:"; printf '%s\n' "$POLICY_TEXT" | sed 's/^/    /'
+  [[ $LOCK_ROOT -eq 1 ]] && info "would lock root's password"
+  exit 0
+fi
+
+[[ -e "$POLICY" ]] && cp -p "$POLICY" "$POLICY.bak-$(date +%Y%m%d-%H%M%S)"
+printf '%s\n' "$POLICY_TEXT" >"$POLICY"; chmod 644 "$POLICY"
+if ! sshd -t; then
+  rm -f "$POLICY"; ls "$POLICY".bak-* &>/dev/null && cp -p "$(ls -t "$POLICY".bak-* | head -1)" "$POLICY"
+  die "sshd -t failed after writing; restored the previous file"
+fi
+if systemctl is-active --quiet ssh 2>/dev/null; then systemctl reload ssh
+elif systemctl is-active --quiet sshd 2>/dev/null; then systemctl reload sshd
+else warn "sshd service not found running; the policy applies when sshd next starts"; fi
+ok "SSH policy applied ($POLICY)"
+
+if [[ $LOCK_ROOT -eq 1 ]]; then passwd -l root >/dev/null && ok "root password locked"; fi
+
+# ---------- summary ----------
+echo
+info "Done on $HOST"
+printf '   %-12s: ' "$USER_NAME"; echo "key login from anywhere$([[ $LAN_PW -eq 1 ]] && echo ", password only from $LAN")"
+printf '   %-12s: ' root; echo "SSH login blocked"
+if [[ -n "$KEYFILE" ]]; then
+  echo
+  info "Private key: $KEYFILE"
+  echo "   Copy it to your PC, then delete it from the server. For example, from the PC:"
+  echo "     scp $USER_NAME@<server-LAN-IP>:$KEYFILE ."
+  echo "     ssh $USER_NAME@<server-LAN-IP> rm $KEYFILE"
+  if [[ $SHOW -eq 1 ]]; then echo; echo "----- copy everything between the lines into a file named $(basename "$KEYFILE") -----"; cat "$KEYFILE"; echo "-----"; fi
+fi
+echo
+warn "Keep this session open. Test a NEW login before you close it."
+</script>
+<script>
+{
+const W = ['win'], M = ['mac'], L = ['lin'], ML = ['mac','lin'], ALL = ['win','mac','lin'];
+const PS = 'PowerShell', TERM = 'Terminal';
+// each step: title, text (may contain HOST/USER), cmds: [{os, code, where}]
+const S1 = [
+  {t:'Install cloudflared', p:'Once per computer.', c:[
+    {os:W, code:'winget install --id Cloudflare.cloudflared', w:PS},
+    {os:M, code:'brew install cloudflared', w:TERM},
+    {os:L, code:'curl -L -o cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb\nsudo dpkg -i cloudflared.deb', w:'Debian / Ubuntu'}]},
+  {t:'Open a new terminal window and check it', p:'A window that was open before the install will not find it.', c:[
+    {os:ALL, code:'cloudflared --version', w:''}]},
+  {t:'Connect', p:'Type your password when asked. Nothing shows while you type, which is normal.', c:[
+    {os:ALL, code:'ssh -o ProxyCommand="cloudflared access ssh --hostname %h" USER@HOST', w:''}]},
+  {t:'Confirm the server the first time', p:'SSH shows the server\'s fingerprint once. Check it with your admin, then type <code>yes</code>. You won\'t be asked again on this computer.', c:[]}
+];
+const S2 = [
+  {t:'Add the server to your SSH config', p:'Run once. Repeat with a different address for each server.', c:[
+    {os:W, code:'New-Item -ItemType Directory -Force $env:USERPROFILE\\.ssh | Out-Null\nAdd-Content -Encoding ascii $env:USERPROFILE\\.ssh\\config @"\n\nHost HOST\n    User USER\n    ProxyCommand cloudflared access ssh --hostname %h\n"@', w:PS},
+    {os:ML, code:'mkdir -p ~/.ssh && cat >> ~/.ssh/config <<\'EOF\'\n\nHost HOST\n    User USER\n    ProxyCommand cloudflared access ssh --hostname %h\nEOF\nchmod 600 ~/.ssh/config', w:TERM}]},
+  {t:'Connect with the short command', p:'Copy files the same way: <code>scp report.pdf HOST:~/</code>', c:[
+    {os:ALL, code:'ssh HOST', w:''}]}
+];
+const S3A = [
+  {t:'Create a key on your computer', p:'Press Enter at each question. A passphrase is optional but adds protection if the PC is stolen.', c:[
+    {os:ALL, code:'ssh-keygen -t ed25519', w:''}]},
+  {t:'Put the public key on the server', p:'Uses your password one last time. Do Part 2 first. If the server already refuses passwords from outside, do this from the office, or send the output of <code>cat</code> / <code>Get-Content</code> on the .pub file to your admin instead.', c:[
+    {os:W, code:'Get-Content $env:USERPROFILE\\.ssh\\id_ed25519.pub | ssh HOST "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"', w:PS},
+    {os:ML, code:'ssh-copy-id HOST', w:TERM}]},
+  {t:'Test it', p:'If this logs you in without asking for a password, you\'re done.', c:[
+    {os:ALL, code:'ssh -o PasswordAuthentication=no HOST', w:''}]}
+];
+const S3B = [
+  {t:'Move the key into your .ssh folder', p:'Example file name: <code>server.pem</code>. Use the real name of your file.', c:[
+    {os:W, code:'Move-Item $env:USERPROFILE\\Downloads\\server.pem $env:USERPROFILE\\.ssh\\server.pem', w:PS},
+    {os:ML, code:'mv ~/Downloads/server.pem ~/.ssh/server.pem', w:TERM}]},
+  {t:'Make it readable only by you', p:'SSH refuses a key that other users can read.', c:[
+    {os:W, code:'$k = "$env:USERPROFILE\\.ssh\\server.pem"\nicacls $k /inheritance:r\nicacls $k /grant:r "$($env:USERNAME):(R)"', w:PS},
+    {os:ML, code:'chmod 600 ~/.ssh/server.pem', w:TERM}]},
+  {t:'Tell your shortcut to use it', p:'Adds one line under your server in the config from Part 2.', c:[
+    {os:W, code:'(Get-Content $env:USERPROFILE\\.ssh\\config) -replace \'^(Host HOST)$\', "`$1`n    IdentityFile ~/.ssh/server.pem" | Set-Content -Encoding ascii $env:USERPROFILE\\.ssh\\config', w:PS},
+    {os:ML, code:'awk \'{print} $0=="Host HOST"{print "    IdentityFile ~/.ssh/server.pem"}\' ~/.ssh/config > ~/.ssh/config.new && mv ~/.ssh/config.new ~/.ssh/config', w:TERM}]},
+  {t:'Connect', p:'', c:[{os:ALL, code:'ssh HOST', w:''}]}
+];
+const SA = [
+  {t:'See what it would change', p:'Changes nothing. Shows the detected office network and the new SSH policy.', c:[
+    {os:ALL, code:'sudo ./ssh-secure-setup.sh --dry-run -u USER --no-key', w:'on the server'}]},
+  {t:'Set up a user', p:'Pick one. Pasting the user\'s own public key (from Part 3A) is safest. Generating a key saves a .pem in their home folder for you to hand over, then delete.', c:[
+    {os:ALL, code:'# their public key, made on their PC:\nsudo ./ssh-secure-setup.sh -u USER -k "ssh-ed25519 AAAA... USER@pc"\n\n# or generate a .pem for them:\nsudo ./ssh-secure-setup.sh -u USER\n\n# or a brand-new user with sudo rights:\nsudo ./ssh-secure-setup.sh -u USER --create-user --sudo', w:'on the server'}]},
+  {t:'Test before you log out', p:'Keep your current session open. From another window, log in through the tunnel with the key. Only close the old session once that works.', c:[]}
+];
+
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let host = 'ssh.example.com', user = 'john';
+try { host = localStorage.getItem('sshg.h') || host; user = localStorage.getItem('sshg.u') || user; } catch (e) {}
+$('#h').value = host; $('#u').value = user;
+
+const fill = s => s.replaceAll('HOST', host).replaceAll('USER', user);
+const render = () => {
+  [['#s1',S1],['#s2',S2],['#s3a',S3A],['#s3b',S3B],['#sA',SA]].forEach(([id, list]) => {
+    $(id).innerHTML = list.map(st => '<li><h3>' + esc(st.t) + '</h3>' + (st.p ? '<p class="hint">' + fill(st.p.replaceAll('HOST', '\u0000H').replaceAll('USER', '\u0000U')).replaceAll('\u0000H', esc(host)).replaceAll('\u0000U', esc(user)) + '</p>' : '') +
+      st.c.map(c => '<div class="cmd" data-os="' + c.os.join(' ') + '">' + (c.w ? '<span class="where">' + esc(c.w) + '</span>' : '') + '<pre>' + esc(fill(c.code)) + '</pre><button type="button">Copy</button></div>').join('') + '</li>').join('');
+  });
+  document.querySelectorAll('code.v').forEach(c => c.textContent = 'ssh ' + host);
+  draw();
+};
+// hint text is ours except HOST/USER, which are escaped above
+const save = () => { try { localStorage.setItem('sshg.h', host); localStorage.setItem('sshg.u', user); } catch (e) {} };
+$('#h').addEventListener('input', e => { host = e.target.value.trim() || 'ssh.example.com'; save(); render(); });
+$('#u').addEventListener('input', e => { user = e.target.value.trim() || 'john'; save(); render(); });
+$('#me').addEventListener('submit', e => e.preventDefault());
+
+const pick = os => {
+  document.body.dataset.os = os;
+  document.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pick === os));
+  try { localStorage.setItem('sshg.os', os); } catch (e) {}
+};
+document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => pick(b.dataset.pick)));
+let os0 = null; try { os0 = localStorage.getItem('sshg.os'); } catch (e) {}
+if (!os0) { const ua = navigator.userAgent; os0 = /Mac/.test(ua) ? 'mac' : /Linux|X11/.test(ua) && !/Android/.test(ua) ? 'lin' : 'win'; }
+pick(os0);
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.cmd button'); if (!b) return;
+  const pre = b.dataset.copy ? document.getElementById(b.dataset.copy) : b.parentElement.querySelector('pre');
+  try { await navigator.clipboard.writeText(pre.textContent); b.textContent = 'Copied'; }
+  catch (err) { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected: Ctrl+C'; }
+  b.classList.add('done'); setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1800);
+});
+
+$('#script').textContent = $('#scriptsrc').textContent.replace(/^\n/, '');
+
+const svg = $('#route');
+function draw() {
+  const Wd = svg.clientWidth, H = svg.clientHeight; if (!Wd) return;
+  const narrow = Wd < 560;
+  const nodes = [
+    {a:narrow ? 'Your PC' : 'Your computer', b:'ssh + cloudflared'},
+    {a:'Cloudflare', b:narrow ? 'HTTPS' : 'HTTPS 443'},
+    {a:'Tunnel', b:narrow ? 'outbound' : 'outbound only'},
+    {a:narrow ? 'Server' : host, b:'SSH :22'}];
+  const pad = narrow ? 44 : 70, y = 58, gap = (Wd - 2 * pad) / (nodes.length - 1);
+  const xs = nodes.map((n, i) => pad + i * gap);
+  let o = '<defs><linearGradient id="tun" x1="0" x2="1"><stop offset="0" stop-color="var(--line)"/><stop offset="1" stop-color="var(--pink)" stop-opacity=".35"/></linearGradient></defs>';
+  o += '<rect x="' + (xs[1] + 22) + '" y="' + (y - 16) + '" width="' + (xs[3] - xs[1] - 44) + '" height="32" rx="16" fill="url(#tun)"/>';
+  o += '<line x1="' + xs[0] + '" y1="' + y + '" x2="' + xs[3] + '" y2="' + y + '" stroke="var(--pink)" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>';
+  nodes.forEach((n, i) => {
+    const x = xs[i];
+    o += '<circle cx="' + x + '" cy="' + y + '" r="22" fill="var(--card)" stroke="' + (i === 3 || i === 0 ? 'var(--pink)' : 'var(--ink)') + '" stroke-width="2.5"/>';
+    o += icon(i, x, y);
+    o += '<text x="' + x + '" y="' + (y + 48) + '" text-anchor="middle" style="font-weight:600">' + esc(trim(n.a, narrow ? 12 : 24)) + '</text>';
+    o += '<text x="' + x + '" y="' + (y + 68) + '" text-anchor="middle" style="fill:var(--soft);font-size:13px">' + esc(narrow && i === 0 ? '+cloudflared' : n.b) + '</text>';
+  });
+  o += '<g class="pkt"><circle r="7" fill="var(--pink)"><animateMotion dur="3.2s" repeatCount="indefinite" path="M' + xs[0] + ',' + y + ' L' + xs[3] + ',' + y + '"/></circle></g>';
+  svg.innerHTML = o;
+}
+const trim = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+function icon(i, x, y) {
+  const st = 'fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  if (i === 0) return '<rect x="' + (x - 10) + '" y="' + (y - 8) + '" width="20" height="13" rx="2" ' + st + '/><path d="M' + (x - 12) + ' ' + (y + 9) + 'h24" ' + st + '/>';
+  if (i === 1) return '<path d="M' + (x - 11) + ' ' + (y + 6) + 'a6 6 0 0 1 2-11a8 8 0 0 1 15 2a5 5 0 0 1 2 9z" ' + st + '/>';
+  if (i === 2) return '<path d="M' + (x - 11) + ' ' + (y + 8) + 'v-6a11 11 0 0 1 22 0v6M' + (x - 5) + ' ' + (y + 8) + 'v-5a5 5 0 0 1 10 0v5" ' + st + '/>';
+  return '<rect x="' + (x - 9) + '" y="' + (y - 11) + '" width="18" height="22" rx="2" ' + st + '/><path d="M' + (x - 5) + ' ' + (y - 5) + 'h10M' + (x - 5) + ' ' + y + 'h10" ' + st + '/><circle cx="' + x + '" cy="' + (y + 6) + '" r="1.5" fill="var(--pink)"/>';
+}
+const ro = new ResizeObserver(draw); ro.observe(svg);
+render();
+}
+</script>
+</body>
+</html>

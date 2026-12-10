@@ -1,0 +1,49 @@
+# ssh-secure-setup
+
+Set up SSH on an Ubuntu server that is reached through a **Cloudflare Tunnel**, and help people connect to it.
+
+- `ssh-secure-setup.sh` runs on the server. It gives a user key login, blocks root over SSH, and allows passwords only from the office LAN. Anything arriving through the tunnel (or the internet) needs a key.
+- `guide/index.html` is a one-page, step-by-step guide for the people who connect: Windows, macOS and Linux, from the first connection to a saved shortcut and passwordless login. It fills in each reader's server name and username. Open it in a browser; it needs no server.
+
+## Result on the server
+
+| Login from | Before (Ubuntu default) | After |
+|---|---|---|
+| Internet or Cloudflare tunnel | Password or key | **Key only** |
+| Office LAN | Password or key | Password or key |
+| root, from anywhere | Often allowed | **Blocked** (use sudo) |
+
+## Use
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/ssh-secure-setup.sh   # or copy it from the guide
+chmod +x ssh-secure-setup.sh
+
+sudo ./ssh-secure-setup.sh --dry-run -u ubuntu --no-key   # preview, changes nothing
+sudo ./ssh-secure-setup.sh -u ubuntu                      # generate a key (.pem) for ubuntu and apply
+sudo ./ssh-secure-setup.sh -u john -k "ssh-ed25519 AAAA... john@pc"   # use a key made on the user's PC
+sudo ./ssh-secure-setup.sh -u john --create-user --sudo   # new user with sudo + key
+./ssh-secure-setup.sh --help
+```
+
+Keep your current session open and test a new login before you close it.
+
+## Safety checks
+
+- Refuses to apply if the user has no SSH key (no lock-out).
+- Tests the new rules on a copy of the full sshd config with `sshd -T -C` for internet, tunnel (127.0.0.1) and LAN addresses before writing anything; changes nothing if a result is wrong, and lists the files that conflict.
+- Refuses a "LAN" range that is not a private network.
+- Backs up its previous policy file, runs `sshd -t`, then reloads sshd (open sessions stay connected).
+- Safe to run again.
+
+The policy goes in `/etc/ssh/sshd_config.d/00-access-policy.conf`. To undo: delete that file and `sudo systemctl reload ssh`.
+
+Tested on Ubuntu 24.04 (OpenSSH 9.6).
+
+## Guide
+
+Edit `guide/template.html`, then run `guide/build.sh` to embed the current script into `guide/index.html`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
