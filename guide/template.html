@@ -142,7 +142,10 @@ body[data-os=win] .cmd[data-os~=win],body[data-os=mac] .cmd[data-os~=mac],body[d
         <li>Safe to run again: keys are added once, and the policy is rewritten in place.</li>
       </ul>
     </details>
-    <details><summary>Get the script (ssh-secure-setup.sh, v1.0)</summary>
+    <p style="margin-top:18px">Get the script on the server (source: <a href="https://github.com/sreekanthvp7/ssh-secure-setup">github.com/sreekanthvp7/ssh-secure-setup</a>):</p>
+    <div class="cmd"><span class="where">on the server</span><pre>curl -fsSLO https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/ssh-secure-setup.sh
+chmod +x ssh-secure-setup.sh</pre><button type="button">Copy</button></div>
+    <details><summary>No internet on the server? Copy the script from here (v1.0)</summary>
       <p class="hint">On the server: <code>nano ssh-secure-setup.sh</code>, paste, save, then <code>chmod +x ssh-secure-setup.sh</code>. Run <code>./ssh-secure-setup.sh --help</code> for all options.</p>
       <div class="cmd"><pre id="script"></pre><button type="button" data-copy="script">Copy</button></div>
     </details>
