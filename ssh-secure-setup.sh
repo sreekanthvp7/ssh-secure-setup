@@ -16,11 +16,11 @@
 #   ssh-secure-setup.sh --help
 set -euo pipefail
 
-VERSION=1.1
+VERSION=1.2
 POLICY=/etc/ssh/sshd_config.d/00-access-policy.conf
 
 USER_NAME=""; PUBKEY=""; MAKE_KEY=1; KEYTYPE=ed25519; LAN=""; LAN_PW=1
-CREATE=0; ADD_SUDO=0; SHOW=0; DRY=0; LOCK_ROOT=0; KEY_ONLY=0
+CREATE=0; ADD_SUDO=0; SHOW=0; DRY=0; LOCK_ROOT=0; KEY_ONLY=0; FIX=0
 
 c() { [[ -t 1 ]] && printf '\033[%sm' "$1" || true; }
 info() { echo "$(c 36)==>$(c 0) $*"; }
@@ -45,6 +45,8 @@ Options:
       --lan CIDR[,CIDR]  networks allowed to use passwords (default: auto-detected LAN)
       --no-lan-password  keys only everywhere, also on the LAN
       --lock-root        also lock root's password (sudo still works)
+      --fix-conflicts    remove 127.0.0.1 / ::1 / localhost from other files' 'Match Address'
+                         rules (they open passwords to all tunnel traffic); backups kept
       --dry-run          show what would change, change nothing
   -h, --help
 EOF
@@ -64,6 +66,7 @@ while [[ $# -gt 0 ]]; do
     --lan) LAN="${2:?}"; shift 2 ;;
     --no-lan-password) LAN_PW=0; shift ;;
     --lock-root) LOCK_ROOT=1; shift ;;
+    --fix-conflicts) FIX=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage; die "unknown option: $1" ;;
@@ -188,11 +191,39 @@ grep -qE '^\s*Include\s+/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config \
   || die "/etc/ssh/sshd_config does not include sshd_config.d/*.conf; cannot apply safely"
 
 # Test the new policy on a copy of the full config before touching anything.
+fix_localhost() {  # drop loopback addresses from 'Match Address' lists in $1; exit 0 if changed
+  python3 - "$1" <<'PY2'
+import re, sys
+p = sys.argv[1]; L = open(p).read().split('\n'); ch = False
+DROP = {'127.0.0.1', '127.0.0.1/32', '127.0.0.0/8', '::1', '::1/128', 'localhost'}
+for i, l in enumerate(L):
+    m = re.match(r'^(\s*Match\s+)(.*)$', l, re.I)
+    if not m: continue
+    t = m.group(2).split()
+    for j in range(len(t) - 1):
+        if t[j].lower() == 'address':
+            a = t[j + 1].split(','); k = [x for x in a if x.lower() not in DROP]
+            if k != a:
+                t[j + 1] = ','.join(k) if k else '192.0.2.1/32'; ch = True
+    L[i] = m.group(1) + ' '.join(t)
+if ch: open(p, 'w').write('\n'.join(L))
+sys.exit(0 if ch else 1)
+PY2
+}
 SIM=$(mktemp -d); trap 'rm -rf "$SIM" "${TMP:-}"' EXIT
-mkdir "$SIM/d"
+mkdir "$SIM/d" "$SIM/main"
 for f in /etc/ssh/sshd_config.d/*.conf; do [[ -e "$f" && "$f" != "$POLICY" ]] && cp "$f" "$SIM/d/"; done
+cp /etc/ssh/sshd_config "$SIM/main/sshd_config"
+FIXED=()   # pairs "sim-copy|real-path"
+if [[ $FIX -eq 1 ]]; then
+  for f in "$SIM"/d/*.conf "$SIM/main/sshd_config"; do
+    [[ -e "$f" ]] || continue
+    if [[ "$f" == "$SIM/main/sshd_config" ]]; then real=/etc/ssh/sshd_config; else real=/etc/ssh/sshd_config.d/$(basename "$f"); fi
+    if fix_localhost "$f"; then FIXED+=("$f|$real"); ok "will remove loopback addresses from Match rules in $real"; fi
+  done
+fi
 printf '%s\n' "$POLICY_TEXT" >"$SIM/d/$(basename "$POLICY")"
-sed "s#/etc/ssh/sshd_config\.d/\*\.conf#$SIM/d/*.conf#" /etc/ssh/sshd_config >"$SIM/sshd_config"
+sed "s#/etc/ssh/sshd_config\.d/\*\.conf#$SIM/d/*.conf#" "$SIM/main/sshd_config" >"$SIM/sshd_config"
 sshd -t -f "$SIM/sshd_config" || die "new config does not pass sshd -t; nothing changed"
 
 eff() { sshd -T -f "$1" -C "user=$2,host=check,addr=$3" 2>/dev/null | awk -v k="$4" '$1==k{print $2}'; }
@@ -214,19 +245,29 @@ if ! PROBLEMS=$(check "$SIM/sshd_config"); then
   echo "$PROBLEMS" | sed 's/^/   - /' >&2
   warn "files that also set these options:"
   grep -lE '^\s*(PasswordAuthentication|KbdInteractiveAuthentication|PermitRootLogin|Match)\b' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null | grep -v "$POLICY" | sed 's/^/     /' >&2
+  if [[ $FIX -eq 0 ]] && grep -q "127.0.0.1" <<<"$PROBLEMS"; then
+    warn "another file allows passwords for 127.0.0.1 (all Cloudflare tunnel traffic). Re-run with --fix-conflicts to remove it."
+  fi
   die "the policy would not take full effect; fix those files first. Nothing changed."
 fi
 ok "new policy checked on a copy of the config"
 
 if [[ $DRY -eq 1 ]]; then
+  for pr in "${FIXED[@]}"; do info "would change ${pr#*|}:"; diff "${pr#*|}" "${pr%%|*}" | sed 's/^/    /' || true; done
   info "dry run: would write $POLICY:"; printf '%s\n' "$POLICY_TEXT" | sed 's/^/    /'
   [[ $LOCK_ROOT -eq 1 ]] && info "would lock root's password"
   exit 0
 fi
 
-[[ -e "$POLICY" ]] && cp -p "$POLICY" "$POLICY.bak-$(date +%Y%m%d-%H%M%S)"
+STAMP=$(date +%Y%m%d-%H%M%S)
+for pr in "${FIXED[@]}"; do
+  real=${pr#*|}; bak="/root/$(basename "$real").bak-$STAMP"   # outside sshd_config.d so sshd never reads it
+  cp -p "$real" "$bak"; cat "${pr%%|*}" >"$real"; ok "updated $real (backup $bak)"
+done
+[[ -e "$POLICY" ]] && cp -p "$POLICY" "$POLICY.bak-$STAMP"
 printf '%s\n' "$POLICY_TEXT" >"$POLICY"; chmod 644 "$POLICY"
 if ! sshd -t; then
+  for pr in "${FIXED[@]}"; do real=${pr#*|}; cp -p "/root/$(basename "$real").bak-$STAMP" "$real"; done
   rm -f "$POLICY"; ls "$POLICY".bak-* &>/dev/null && cp -p "$(ls -t "$POLICY".bak-* | head -1)" "$POLICY"
   die "sshd -t failed after writing; restored the previous file"
 fi

@@ -5,6 +5,25 @@ Set up SSH on an Ubuntu server that is reached through a **Cloudflare Tunnel**, 
 - `ssh-secure-setup.sh` runs on the server. It gives a user key login, blocks root over SSH, and allows passwords only from the office LAN. Anything arriving through the tunnel (or the internet) needs a key.
 - `guide/index.html` is a one-page, step-by-step guide for the people who connect: Windows, macOS and Linux, from the first connection to a saved shortcut and passwordless login. It fills in each reader's server name and username. Open it in a browser; it needs no server.
 
+## Fastest: one command on your computer
+
+Sets up your computer and the server in one go: installs cloudflared, makes a key on your computer,
+saves an `ssh <server>` shortcut, puts the key on the server, checks key login, then locks the server
+down with `ssh-secure-setup.sh`. You type the server password twice (send key, sudo). If key login
+fails it stops before changing the server.
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/connect.ps1 | iex
+```
+
+```bash
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/connect.sh | bash
+```
+
+`-NoLockdown` / `--no-lockdown` sets up only your computer and key.
+
 ## Result on the server
 
 | Login from | Before (Ubuntu default) | After |
@@ -36,6 +55,7 @@ Keep your current session open and test a new login before you close it.
 - Refuses to apply if the user has no SSH key (no lock-out).
 - Tests the new rules on a copy of the full sshd config with `sshd -T -C` for internet, tunnel (127.0.0.1) and LAN addresses before writing anything; changes nothing if a result is wrong, and lists the files that conflict.
 - Refuses a "LAN" range that is not a private network.
+- `--fix-conflicts` removes `127.0.0.1` / `::1` / `localhost` from other files' `Match Address` rules. Tunnel traffic arrives from 127.0.0.1, so such a rule opens passwords to the internet. Originals are backed up in `/root/`.
 - Backs up its previous policy file, runs `sshd -t`, then reloads sshd (open sessions stay connected).
 - Safe to run again.
 
