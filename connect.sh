@@ -37,6 +37,10 @@ done
 [[ -n "$RUSER" ]] || read -rp "Username on the server: " RUSER </dev/tty
 [[ "$HOST" =~ ^[A-Za-z0-9.-]+$ ]] || die "invalid server address: $HOST"
 [[ "$RUSER" =~ ^[a-z_][a-z0-9_-]*$ ]] || die "invalid username: $RUSER"
+# an IP address (e.g. 10.10.10.23) is reached directly on the LAN, not through Cloudflare
+if [[ $TUNNEL -eq 1 && "$HOST" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+  TUNNEL=0; ok "$HOST is an IP address: connecting directly (no Cloudflare tunnel)"
+fi
 
 # 1. cloudflared
 if [[ $TUNNEL -eq 1 ]] && ! command -v cloudflared >/dev/null; then
@@ -78,8 +82,9 @@ if ssh -o BatchMode=yes -o ConnectTimeout=20 "$HOST" true 2>/dev/null; then
   ok "key login already works"
 else
   say "putting the key on $HOST (type $RUSER's password; first time also confirm the server fingerprint)"
-  ssh -o PreferredAuthentications=password,keyboard-interactive "$HOST" \
-    'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys' <"$KEY.pub"
+  ssh -o PreferredAuthentications=password,keyboard-interactive -o ConnectTimeout=20 "$HOST" \
+    'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys' <"$KEY.pub" \
+    || die "could not log in to $HOST with a password (see the message above); the server was NOT changed"
   ssh -o BatchMode=yes -o ConnectTimeout=20 "$HOST" true 2>/dev/null \
     || die "the key was sent but key login still fails; the server was NOT changed"
   ok "key login works"
@@ -93,7 +98,11 @@ if [[ $LOCK -eq 1 ]]; then
   # 6. check
   ssh -o BatchMode=yes -o ConnectTimeout=20 "$HOST" true 2>/dev/null || die "key login failed after lockdown; use the open session or the office LAN to check"
   methods=$(ssh -v -o BatchMode=yes -o PubkeyAuthentication=no -o ConnectTimeout=20 "$HOST" true 2>&1 | grep -m1 'Authentications that can continue' | sed 's/.*continue: //' | tr -d '\r ' || true)
+  if [[ $TUNNEL -eq 0 && "$methods" == *publickey* && "$methods" == *password* ]]; then
+    ok "locked down: keys only from the internet; passwords still allowed on the office LAN (by design)"
+  else
   [[ "$methods" == publickey ]] && ok "server now accepts keys only from here (password refused)" || echo "  ! server offers: ${methods:-unknown} (expected publickey only)"
+  fi
 fi
 
 echo

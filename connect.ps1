@@ -6,6 +6,7 @@
 # on the server (asks the password once), checks that key login works, then locks the server down
 # with ssh-secure-setup.sh (asks the sudo password once). If key login does not work it stops and
 # the server is not changed. Saved as a file it also takes: -Server x -User y -NoLockdown -NoTunnel
+# (an IP address as the server always connects directly, without the tunnel)
 
 function Connect-SecureSsh {
   param([string]$Server, [string]$User, [switch]$NoLockdown, [switch]$NoTunnel)
@@ -20,6 +21,10 @@ function Connect-SecureSsh {
     if (-not $User)   { $User   = (Read-Host 'Username on the server').Trim() }
     if ($Server -notmatch '^[A-Za-z0-9.-]+$') { Fail "invalid server address: $Server" }
     if ($User -notmatch '^[a-z_][a-z0-9_-]*$') { Fail "invalid username: $User" }
+    # an IP address (e.g. 10.10.10.23) is reached directly on the LAN, not through Cloudflare
+    if (-not $NoTunnel -and $Server -match '^\d{1,3}(\.\d{1,3}){3}$') {
+      $NoTunnel = $true; Ok "$Server is an IP address: connecting directly (no Cloudflare tunnel)"
+    }
     if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
       Fail 'OpenSSH client missing: Settings > System > Optional features > Add > OpenSSH Client, then run this again'
     }
@@ -78,7 +83,8 @@ function Connect-SecureSsh {
     ssh -o BatchMode=yes -o ConnectTimeout=20 $Server true 2>$null
     if ($LASTEXITCODE -eq 0) { Ok 'key login already works' } else {
       Say "putting the key on $Server (type $User's password; the first time also type yes for the server fingerprint)"
-      Get-Content "$key.pub" | ssh -o PreferredAuthentications=password,keyboard-interactive $Server 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'
+      Get-Content "$key.pub" | ssh -o PreferredAuthentications=password,keyboard-interactive -o ConnectTimeout=20 $Server 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'
+      if ($LASTEXITCODE -ne 0) { Fail "could not log in to $Server with a password (see the message above); the server was NOT changed" }
       ssh -o BatchMode=yes -o ConnectTimeout=20 $Server true 2>$null
       if ($LASTEXITCODE -ne 0) { Fail 'the key was sent but key login still fails; the server was NOT changed' }
       Ok 'key login works'
@@ -96,7 +102,8 @@ function Connect-SecureSsh {
       if ($LASTEXITCODE -ne 0) { Fail 'key login failed after lockdown; use your open session or the office LAN to check' }
       $v = (cmd /c "ssh -v -o BatchMode=yes -o PubkeyAuthentication=no -o ConnectTimeout=20 $Server true 2>&1") | Select-String 'Authentications that can continue' | Select-Object -First 1
       $m = if ($v) { ($v.Line -split 'continue: ')[1].Trim() } else { 'unknown' }
-      if ($m -eq 'publickey') { Ok 'server now accepts keys only from here (password refused)' } else { Write-Host "  ! server offers: $m (expected publickey only)" -ForegroundColor Yellow }
+      if ($NoTunnel -and $m -match 'publickey' -and $m -match 'password') { Ok 'locked down: keys only from the internet; passwords still allowed on the office LAN (by design)' }
+      elseif ($m -eq 'publickey') { Ok 'server now accepts keys only from here (password refused)' } else { Write-Host "  ! server offers: $m (expected publickey only)" -ForegroundColor Yellow }
     }
 
     Write-Host ''

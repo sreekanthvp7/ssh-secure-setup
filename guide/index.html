@@ -165,6 +165,7 @@ chmod +x ssh-secure-setup.sh</pre><button type="button">Copy</button></div>
       <tbody>
         <tr><td><code>Connection timed out</code> on port 22</td><td>Plain ssh went straight to Cloudflare</td><td>Use the command from Part 1, or check the shortcut in Part 2 is saved as <code>config</code>, not <code>config.txt</code></td></tr>
         <tr><td><code>cloudflared</code> is not recognized</td><td>Helper missing, or this window was open before install</td><td>Repeat step 1 of Part 1, then open a new terminal</td></tr>
+        <tr><td><code>dial tcp ...:443</code> ... <code>actively refused</code></td><td>An office IP address was sent through Cloudflare (older connect script)</td><td>Run the one command again: an IP address now connects directly on the LAN</td></tr>
         <tr><td><code>websocket: bad handshake</code></td><td>Server address is wrong, or the tunnel is down</td><td>Check the address with your admin</td></tr>
         <tr><td><code>Permission denied (publickey)</code></td><td>The server wants a key from outside the office</td><td>Do Part 3, or connect from the office LAN</td></tr>
         <tr><td><code>UNPROTECTED PRIVATE KEY FILE</code></td><td>Other users can read your key file</td><td>Run the permission step in Part 3B</td></tr>

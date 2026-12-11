@@ -22,7 +22,9 @@ irm https://sshsetup.infowebs.in/connect.ps1 | iex
 curl -fsSL https://sshsetup.infowebs.in/connect.sh | bash
 ```
 
-`-NoLockdown` / `--no-lockdown` sets up only your computer and key.
+`-NoLockdown` / `--no-lockdown` sets up only your computer and key. Give a hostname (e.g.
+`ssh.example.com`) to go through the Cloudflare tunnel, or the server's IP address (e.g. `10.10.10.23`)
+to connect directly on the office LAN.
 
 The files are served from GitHub Pages at https://sshsetup.infowebs.in. If that address is ever down,
 the same files are at `https://raw.githubusercontent.com/sreekanthvp7/ssh-secure-setup/main/<file>`.
